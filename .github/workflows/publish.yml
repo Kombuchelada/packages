@@ -69,7 +69,7 @@ jobs:
             exit 1
           fi
           # Piped in, so the key is never written to the runner's disk.
-          printf '%s\n' "$SIGNING_KEY" | scripts/build-site.sh "$RUNNER_TEMP/packages" "$RUNNER_TEMP/site"
+          printf '%s\n' "$SIGNING_KEY" | scripts/build-site.sh "$RUNNER_TEMP/packages" key.asc "$RUNNER_TEMP/site"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

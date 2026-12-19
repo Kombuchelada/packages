@@ -107,7 +107,7 @@ To set the secret again from the backup: `gh secret set SIGNING_KEY < private-ke
 Replacing the key means every user has to fetch the new `key.asc` (and, on Arch, run
 `pacman-key --lsign-key` for it) before their next update works. `scripts/build-site.sh`
 refuses to sign with a key that isn't the one in `key.asc`, so the two can't drift apart:
-change both in one commit.
+change both together.
 
 ## License
 

@@ -90,8 +90,8 @@ fi
 publish() {
   local built
   built="$(mktemp -d -p "$work")"
-  BASE_URL="$base_url" PUBLIC_KEY="$work/keys/$2.asc" \
-    "$root/scripts/build-site.sh" "$work/packages-$1" "$built" < "$work/keys/$2.private.asc" > "$work/build.log" \
+  BASE_URL="$base_url" "$root/scripts/build-site.sh" "$work/packages-$1" "$work/keys/$2.asc" "$built" \
+    < "$work/keys/$2.private.asc" > "$work/build.log" \
     || { cat "$work/build.log" >&2; exit 1; }
   cp "$work/keys/ours.asc" "$built/key.asc"
   find "$work/site" -mindepth 1 -delete
