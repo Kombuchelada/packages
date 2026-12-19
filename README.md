@@ -4,8 +4,16 @@ The apt, dnf and pacman repositories for [Kombuchelada](https://github.com/Kombu
 Linux software, served at **<https://kombuchelada.github.io/packages/>**. Add the one for
 your distribution once, and the software installs and updates with the rest of your system.
 
-So far it carries [Glowbar](https://kombuchelada.github.io/glowbar/), which controls the
-light bar on AORUS FO-series monitors, for x86-64 and 64-bit ARM.
+It carries, each for x86-64 and 64-bit ARM:
+
+- [Glowbar](https://kombuchelada.github.io/glowbar/) (`glowbar`), which controls the light
+  bar on AORUS FO-series monitors.
+- [Retroglow](https://kombuchelada.github.io/retroglow/) (`retroglow`), which sets the
+  lighting and DPI of the Ducky Secret M Retro mouse. Its window needs Qt 6.2, which means
+  Ubuntu 22.04, Debian 12, a current Fedora or Arch, or later; on RHEL 9, AlmaLinux 9 and
+  Rocky Linux 9, turn on EPEL first.
+
+The steps below install `glowbar`. Any other package installs the same way by its name.
 
 ## Add the repository
 
@@ -61,7 +69,8 @@ whole site from scratch each time:
    three newest releases that have any. Drafts and pre-releases are passed over.
 2. `scripts/check.sh` publishes them to a test server with a throwaway key, and in a clean
    container of Debian, Ubuntu, AlmaLinux 8, Fedora and Arch follows the steps above to
-   install every package from it. It also checks that an upgrade brings in a newer version
+   install every package from it, but for a package that
+   [needs-newer.txt](needs-newer.txt) says the distribution is too old for. It also checks that an upgrade brings in a newer version
    and that a version signed with another key isn't installed. Nothing is published unless
    this passes.
 3. `scripts/build-site.sh` builds the three repositories, signs every rpm, every Arch
@@ -86,6 +95,9 @@ files attached, unsigned: they're signed here. To have a release show up right a
 project's release workflow runs `gh workflow run publish.yml --repo Kombuchelada/packages`
 once the files are attached, with a fine-grained token that has **Actions: Read and write**
 on this repository.
+
+A package that can't run on one of the distributions `scripts/check.sh` installs on gets a
+line in [needs-newer.txt](needs-newer.txt), or the check fails there.
 
 ### Checking a change
 

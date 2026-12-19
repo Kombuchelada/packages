@@ -9,7 +9,8 @@
 #   ./scripts/check.sh [packages-dir]
 #
 # With a directory of real packages (say, Glowbar's build/linux-packages), those are
-# published next to the test packages and each one is installed from the repository too.
+# published next to the test packages and each one is installed from the repository too,
+# except where needs-newer.txt says the distribution is too old for it.
 # The real signing key is never involved. Needs docker.
 set -euo pipefail
 
@@ -148,10 +149,25 @@ case "$family:$action" in
 esac
 CLIENT
 
+# needs_newer <package> <image>: whether needs-newer.txt says the image is too old for it.
+needs_newer() {
+  awk -v package="$1" -v image="$2" '
+    { sub(/#.*/, "") }
+    $1 == package && $2 == image { found = 1 }
+    END { exit !found }' "$root/needs-newer.txt"
+}
+
 # <family> <image>
 check() {
-  local family="$1" image="$2" client version
+  local family="$1" image="$2" client version package wanted=""
   echo "== $family on $image"
+  for package in $real_packages; do
+    if needs_newer "$package" "$image"; then
+      echo "      leaving out $package, which needs a newer distribution (needs-newer.txt)"
+    else
+      wanted+="${wanted:+ }$package"
+    fi
+  done
   client="$(docker run --detach --label "$run" --network "$run" --volume "$work/client.sh:/client.sh:ro" "$image" sleep infinity)"
   # What the package manager prints is kept for when a step fails.
   inside() { docker exec "$client" bash /client.sh "$family" "$1" "$base_url" "$fingerprint" "${@:2}" 2> "$work/client.log"; }
@@ -159,10 +175,10 @@ check() {
 
   publish 1 ours
   # shellcheck disable=SC2086 # the real packages' names, one word each
-  inside setup $real_packages || fail "couldn't install from the repository"
+  inside setup $wanted || fail "couldn't install from the repository"
   version="$(inside version)"
   [[ "$version" == 1 ]] || fail "installed version $version, not 1"
-  echo "ok    added the repository and installed from it${real_packages:+ (with $real_packages)}"
+  echo "ok    added the repository and installed from it${wanted:+ (with $wanted)}"
 
   publish 2 ours
   inside upgrade || fail "the upgrade failed"
