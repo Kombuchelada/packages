@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kombuchelada packages for Linux</title>
+<meta name="description" content="apt, dnf and pacman repositories for Kombuchelada's Linux software, so it installs and updates with the rest of your system.">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1rem/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin-bottom: 0.25rem; }
+  h2 { font-size: 1.2rem; margin-top: 2.25rem; }
+  pre { padding: 0.9rem 1rem; border: 1px solid; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
+  code { font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; }
+  .fingerprint { font-size: 0.95rem; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Kombuchelada packages for Linux</h1>
+<p>Package repositories for <a href="https://github.com/Kombuchelada">Kombuchelada</a>'s Linux software. Add the one for your distribution once, and the software installs and updates with the rest of your system.</p>
+
+<h2>What's here</h2>
+<ul>
+@PACKAGES@
+</ul>
+<p>Each package is for x86-64 and 64-bit ARM. <a href="https://kombuchelada.github.io/glowbar/">Glowbar</a> controls the light bar on AORUS FO-series monitors.</p>
+
+<h2>Debian, Ubuntu, Linux Mint (apt)</h2>
+<pre><code>sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL -o /etc/apt/keyrings/kombuchelada.asc @BASE_URL@/key.asc
+echo "deb [signed-by=/etc/apt/keyrings/kombuchelada.asc] @BASE_URL@/apt stable main" | sudo tee /etc/apt/sources.list.d/kombuchelada.list
+sudo apt update
+sudo apt install glowbar</code></pre>
+
+<h2>Fedora, RHEL, AlmaLinux, Rocky Linux (dnf)</h2>
+<pre><code>sudo curl -fsSL -o /etc/yum.repos.d/kombuchelada.repo @BASE_URL@/rpm/kombuchelada.repo
+sudo dnf install glowbar</code></pre>
+<p>dnf shows the signing key the first time and asks whether to trust it. Compare it with the fingerprint below.</p>
+
+<h2>Arch Linux (pacman)</h2>
+<pre><code>curl -fsSL @BASE_URL@/key.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key @FINGERPRINT@
+printf '\n[kombuchelada]\nServer = @BASE_URL@/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Sy glowbar</code></pre>
+
+<h2>The signing key</h2>
+<p>Every package and every index here is signed with one key, <a href="@BASE_URL@/key.asc">key.asc</a>. Its fingerprint is:</p>
+<p class="fingerprint"><code>@SPACED_FINGERPRINT@</code></p>
+
+<h2>Removing a repository</h2>
+<p>Delete what you added: <code>/etc/apt/sources.list.d/kombuchelada.list</code> and <code>/etc/apt/keyrings/kombuchelada.asc</code> for apt, <code>/etc/yum.repos.d/kombuchelada.repo</code> for dnf, or the <code>[kombuchelada]</code> section of <code>/etc/pacman.conf</code> (and <code>sudo pacman-key --delete @FINGERPRINT@</code>) for pacman.</p>
+
+<p>How these repositories are built: <a href="https://github.com/Kombuchelada/packages">github.com/Kombuchelada/packages</a>.</p>
+</body>
+</html>

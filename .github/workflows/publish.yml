@@ -1,0 +1,79 @@
+# Rebuilds the apt, dnf and pacman repositories from the newest releases of the projects in
+# projects.txt, signs them and publishes them to GitHub Pages. It runs when this repository
+# changes and when a project's release workflow starts it (workflow_dispatch) after
+# attaching new packages to a release. On a pull request it only checks.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event_name == 'pull_request' && github.ref || 'site' }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # Explicit, so steps run with -eo pipefail.
+    shell: bash
+
+jobs:
+  check:
+    name: Install and upgrade from the repositories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Fetch the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/fetch-packages.sh "$RUNNER_TEMP/packages"
+      # With a throwaway key: the real one isn't in this job.
+      - name: Publish them to a test server and install from it on each distribution
+        run: scripts/check.sh "$RUNNER_TEMP/packages"
+
+  publish:
+    name: Build, sign and publish
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Fetch the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/fetch-packages.sh "$RUNNER_TEMP/packages"
+      - name: Build and sign the site
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [[ -z "$SIGNING_KEY" ]]; then
+            echo "::error title=No signing key::The SIGNING_KEY secret is missing. README.md says how to set it."
+            exit 1
+          fi
+          # Piped in, so the key is never written to the runner's disk.
+          printf '%s\n' "$SIGNING_KEY" | scripts/build-site.sh "$RUNNER_TEMP/packages" "$RUNNER_TEMP/site"
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

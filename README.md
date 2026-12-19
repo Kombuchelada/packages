@@ -1,0 +1,114 @@
+# Kombuchelada packages for Linux
+
+The apt, dnf and pacman repositories for [Kombuchelada](https://github.com/Kombuchelada)'s
+Linux software, served at **<https://kombuchelada.github.io/packages/>**. Add the one for
+your distribution once, and the software installs and updates with the rest of your system.
+
+So far it carries [Glowbar](https://kombuchelada.github.io/glowbar/), which controls the
+light bar on AORUS FO-series monitors, for x86-64 and 64-bit ARM.
+
+## Add the repository
+
+### Debian, Ubuntu, Linux Mint (apt)
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL -o /etc/apt/keyrings/kombuchelada.asc https://kombuchelada.github.io/packages/key.asc
+echo "deb [signed-by=/etc/apt/keyrings/kombuchelada.asc] https://kombuchelada.github.io/packages/apt stable main" | sudo tee /etc/apt/sources.list.d/kombuchelada.list
+sudo apt update
+sudo apt install glowbar
+```
+
+### Fedora, RHEL, AlmaLinux, Rocky Linux (dnf)
+
+```sh
+sudo curl -fsSL -o /etc/yum.repos.d/kombuchelada.repo https://kombuchelada.github.io/packages/rpm/kombuchelada.repo
+sudo dnf install glowbar
+```
+
+dnf shows the signing key the first time and asks whether to trust it. Compare it with the
+fingerprint below.
+
+### Arch Linux (pacman)
+
+```sh
+curl -fsSL https://kombuchelada.github.io/packages/key.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key A268521A4870053F4D8B494E7D226F0F9384A49D
+printf '\n[kombuchelada]\nServer = https://kombuchelada.github.io/packages/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Sy glowbar
+```
+
+### The signing key
+
+Every package and every index is signed with one key, [key.asc](key.asc):
+
+```text
+A268 521A 4870 053F 4D8B  494E 7D22 6F0F 9384 A49D
+```
+
+To remove a repository, delete what you added: `/etc/apt/sources.list.d/kombuchelada.list`
+and `/etc/apt/keyrings/kombuchelada.asc` for apt, `/etc/yum.repos.d/kombuchelada.repo` for
+dnf, or the `[kombuchelada]` section of `/etc/pacman.conf` (and
+`sudo pacman-key --delete A268521A4870053F4D8B494E7D226F0F9384A49D`) for pacman.
+
+## How it works
+
+No package is stored here. The [Publish workflow](.github/workflows/publish.yml) builds the
+whole site from scratch each time:
+
+1. `scripts/fetch-packages.sh` downloads the `.deb`, `.rpm` and `.pkg.tar.zst` files from
+   the GitHub releases of every project in [projects.txt](projects.txt): each project's
+   three newest releases that have any. Drafts and pre-releases are passed over.
+2. `scripts/check.sh` publishes them to a test server with a throwaway key, and in a clean
+   container of Debian, Ubuntu, AlmaLinux 8, Fedora and Arch follows the steps above to
+   install every package from it. It also checks that an upgrade brings in a newer version
+   and that a version signed with another key isn't installed. Nothing is published unless
+   this passes.
+3. `scripts/build-site.sh` builds the three repositories, signs every rpm, every Arch
+   package and all three indexes with the key in the `SIGNING_KEY` secret, and writes the
+   front page.
+4. The site goes to GitHub Pages.
+
+It runs on every push to `main`, and when a project's release workflow starts it after
+attaching new packages to a release. To run it by hand: `gh workflow run publish.yml`.
+
+| Path | What it is |
+| --- | --- |
+| `/key.asc` | The public half of the signing key |
+| `/apt` | The apt repository: suite `stable`, component `main`, `amd64` and `arm64` |
+| `/rpm/<arch>` | The dnf repositories, `x86_64` and `aarch64`, and `/rpm/kombuchelada.repo` |
+| `/arch/<arch>` | The pacman repositories, named `kombuchelada` |
+
+### Adding a project
+
+Add its `owner/repo` to `projects.txt`. Its releases need `.deb`, `.rpm` or `.pkg.tar.zst`
+files attached, unsigned: they're signed here. To have a release show up right away, the
+project's release workflow runs `gh workflow run publish.yml --repo Kombuchelada/packages`
+once the files are attached, with a fine-grained token that has **Actions: Read and write**
+on this repository.
+
+### Checking a change
+
+```sh
+./scripts/check.sh                    # the repositories, with little test packages
+./scripts/check.sh <packages-dir>     # and with real packages installed from them too
+```
+
+It needs only Docker, makes its own keys, and takes a minute or two.
+
+### The signing key's private half
+
+It's in this repository's `SIGNING_KEY` secret (an ASCII-armored export with no passphrase)
+and in the maintainer's password manager, with its revocation certificate. It's an RSA 4096
+key with no expiry, made for these repositories and used for nothing else.
+
+To set the secret again from the backup: `gh secret set SIGNING_KEY < private-key.asc`.
+
+Replacing the key means every user has to fetch the new `key.asc` (and, on Arch, run
+`pacman-key --lsign-key` for it) before their next update works. `scripts/build-site.sh`
+refuses to sign with a key that isn't the one in `key.asc`, so the two can't drift apart:
+change both in one commit.
+
+## License
+
+[MIT](LICENSE). The packages keep their own licenses.

@@ -1,0 +1,4 @@
+# The projects whose releases fill the repositories, one owner/repo per line.
+# scripts/fetch-packages.sh takes the .deb, .rpm and .pkg.tar.zst files from each one's
+# newest releases.
+Kombuchelada/glowbar
