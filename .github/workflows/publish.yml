@@ -49,9 +49,11 @@ jobs:
       contents: read
       pages: write
       id-token: write
+      # To delete the artifact an earlier attempt of this run left behind.
+      actions: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: https://kombuchelada.github.io/packages/
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,9 +73,27 @@ jobs:
           # Piped in, so the key is never written to the runner's disk.
           printf '%s\n' "$SIGNING_KEY" | scripts/build-site.sh "$RUNNER_TEMP/packages" key.asc "$RUNNER_TEMP/site"
       - uses: actions/configure-pages@v6
+      # The deploy step refuses a run that holds two artifacts named github-pages, which is
+      # what "Re-run failed jobs" would give it.
+      - name: Remove the site an earlier attempt uploaded
+        if: github.run_attempt > 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts[].id' \
+            | while read -r id; do gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/site
+      # The deploy step looks the artifact up the moment the upload finishes, and has been
+      # seen not to find it yet. One more try after a pause covers that.
       - name: Deploy
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait before trying again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - name: Deploy, second try
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
