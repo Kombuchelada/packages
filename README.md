@@ -67,7 +67,8 @@ whole site from scratch each time:
 3. `scripts/build-site.sh` builds the three repositories, signs every rpm, every Arch
    package and all three indexes with the key in the `SIGNING_KEY` secret, and writes the
    front page.
-4. The site goes to GitHub Pages.
+4. The site goes to GitHub Pages, and `scripts/wait-for-site.sh` waits until the live site
+   serves it. The run fails if it never does.
 
 It runs on every push to `main`, and when a project's release workflow starts it after
 attaching new packages to a release. To run it by hand: `gh workflow run publish.yml`.

@@ -44,7 +44,7 @@ jobs:
     needs: check
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
       pages: write
@@ -97,3 +97,15 @@ jobs:
       - name: Deploy, second try
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
+      # The deploy step's success isn't proof that the site changed: scripts/wait-for-site.sh
+      # says why. When the site doesn't change, deploy once more and wait again.
+      - name: Wait for the site to serve this build
+        id: live
+        continue-on-error: true
+        run: scripts/wait-for-site.sh "$RUNNER_TEMP/site"
+      - name: Deploy again
+        if: steps.live.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+      - name: Wait for the site to serve this build, after deploying again
+        if: steps.live.outcome == 'failure'
+        run: scripts/wait-for-site.sh "$RUNNER_TEMP/site"
