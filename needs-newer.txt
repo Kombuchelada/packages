@@ -1,0 +1,6 @@
+# Packages that need a newer distribution than one scripts/check.sh installs on. The check
+# leaves such a package out on that image and installs it on all the others.
+# One per line: the package's name, then the image as check.sh names it.
+
+# Retroglow's window needs Qt 6.2 and glibc 2.34. AlmaLinux 8 has neither.
+retroglow almalinux:8
