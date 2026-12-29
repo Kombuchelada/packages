@@ -1,4 +1,4 @@
-# Rebuilds the apt, dnf and pacman repositories from the newest releases of the projects in
+# Rebuilds the apt, dnf, pacman and Flatpak repositories from the newest releases of the projects in
 # projects.txt, signs them and publishes them to GitHub Pages. It runs when this repository
 # changes and when a project's release workflow starts it (workflow_dispatch) after
 # attaching new packages to a release. On a pull request it only checks.

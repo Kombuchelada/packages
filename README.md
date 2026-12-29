@@ -1,6 +1,6 @@
 # Kombuchelada packages for Linux
 
-The apt, dnf and pacman repositories for [Kombuchelada](https://github.com/Kombuchelada)'s
+The apt, dnf, pacman and Flatpak repositories for [Kombuchelada](https://github.com/Kombuchelada)'s
 Linux software, served at **<https://kombuchelada.github.io/packages/>**. Add the one for
 your distribution once, and the software installs and updates with the rest of your system.
 
@@ -12,6 +12,9 @@ It carries, each for x86-64 and 64-bit ARM:
   lighting and DPI of the Ducky Secret M Retro mouse. Its window needs Qt 6.2, which means
   Ubuntu 22.04, Debian 12, a current Fedora or Arch, or later; on RHEL 9, AlmaLinux 9 and
   Rocky Linux 9, turn on EPEL first.
+- [Klatch](https://kombuchelada.github.io/klatch/) (`klatch`), iMessage on KDE Plasma through
+  your own BlueBubbles server. It needs Debian 13, Ubuntu 26.04, Linux Mint 27, a current
+  Fedora or Arch, or later; anywhere else, take the Flatpak.
 
 The steps below install `glowbar`. Any other package installs the same way by its name.
 
@@ -46,6 +49,15 @@ printf '\n[kombuchelada]\nServer = https://kombuchelada.github.io/packages/arch/
 sudo pacman -Sy glowbar
 ```
 
+### Flatpak
+
+For Klatch, on any distribution with [Flatpak](https://flatpak.org/setup/). This adds the
+repository too, so the app updates with your others:
+
+```sh
+flatpak install https://kombuchelada.github.io/packages/flatpak/klatch.flatpakref
+```
+
 ### The signing key
 
 Every package and every index is signed with one key, [key.asc](key.asc):
@@ -56,25 +68,27 @@ A268 521A 4870 053F 4D8B  494E 7D22 6F0F 9384 A49D
 
 To remove a repository, delete what you added: `/etc/apt/sources.list.d/kombuchelada.list`
 and `/etc/apt/keyrings/kombuchelada.asc` for apt, `/etc/yum.repos.d/kombuchelada.repo` for
-dnf, or the `[kombuchelada]` section of `/etc/pacman.conf` (and
-`sudo pacman-key --delete A268521A4870053F4D8B494E7D226F0F9384A49D`) for pacman.
+dnf, the `[kombuchelada]` section of `/etc/pacman.conf` (and
+`sudo pacman-key --delete A268521A4870053F4D8B494E7D226F0F9384A49D`) for pacman, or
+`flatpak remote-delete kombuchelada` for Flatpak.
 
 ## How it works
 
 No package is stored here. The [Publish workflow](.github/workflows/publish.yml) builds the
 whole site from scratch each time:
 
-1. `scripts/fetch-packages.sh` downloads the `.deb`, `.rpm` and `.pkg.tar.zst` files from
+1. `scripts/fetch-packages.sh` downloads the `.deb`, `.rpm`, `.pkg.tar.zst` and `.flatpak` files from
    the GitHub releases of every project in [projects.txt](projects.txt): each project's
    three newest releases that have any. Drafts and pre-releases are passed over.
 2. `scripts/check.sh` publishes them to a test server with a throwaway key, and in a clean
    container of Debian, Ubuntu, AlmaLinux 8, Fedora and Arch follows the steps above to
    install every package from it, but for a package that
-   [needs-newer.txt](needs-newer.txt) says the distribution is too old for. It also checks that an upgrade brings in a newer version
-   and that a version signed with another key isn't installed. Nothing is published unless
+   [needs-newer.txt](needs-newer.txt) says the distribution is too old for. Flatpaks are
+   installed without their runtimes, which come from Flathub. It also checks that an upgrade
+   brings in a newer version and that a version signed with another key isn't installed. Nothing is published unless
    this passes.
-3. `scripts/build-site.sh` builds the three repositories, signs every rpm, every Arch
-   package and all three indexes with the key in the `SIGNING_KEY` secret, and writes the
+3. `scripts/build-site.sh` builds the four repositories, signs every rpm, every Arch
+   package, every Flatpak and all four indexes with the key in the `SIGNING_KEY` secret, and writes the
    front page.
 4. The site goes to GitHub Pages, and `scripts/wait-for-site.sh` waits until the live site
    serves it. The run fails if it never does.
@@ -88,11 +102,15 @@ attaching new packages to a release. To run it by hand: `gh workflow run publish
 | `/apt` | The apt repository: suite `stable`, component `main`, `amd64` and `arm64` |
 | `/rpm/<arch>` | The dnf repositories, `x86_64` and `aarch64`, and `/rpm/kombuchelada.repo` |
 | `/arch/<arch>` | The pacman repositories, named `kombuchelada` |
+| `/flatpak/repo` | The Flatpak repository: each app's newest release, branch `stable` |
+| `/flatpak/<app>.flatpakref` | Adds that repository and installs the app; `/flatpak/kombuchelada.flatpakrepo` only adds it |
 
 ### Adding a project
 
 Add its `owner/repo` to `projects.txt`. Its releases need `.deb`, `.rpm` or `.pkg.tar.zst`
-files attached, unsigned: they're signed here. To have a release show up right away, the
+files attached, unsigned: they're signed here. A Flatpak goes along as a single-file bundle of
+the branch `stable`, named `<app>-<version>-<arch>.flatpak`, where `<app>` is the last part of
+the app's id. To have a release show up right away, the
 project's release workflow runs `gh workflow run publish.yml --repo Kombuchelada/packages`
 once the files are attached, with a fine-grained token that has **Actions: Read and write**
 on this repository.

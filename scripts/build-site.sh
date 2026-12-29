@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the site (the apt, dnf and pacman repositories, the public key and the front page)
+# Builds the site (the apt, dnf, pacman and Flatpak repositories, the public key and the front page)
 # from a directory of package files, signing with the private key given on stdin.
 #
 #   ./scripts/build-site.sh <packages-dir> <public-key.asc> <site-dir> < private-key.asc

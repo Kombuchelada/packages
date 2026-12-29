@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the whole site from a directory of package files: an apt repository, a dnf
-# repository and a pacman repository, each signed, with the public key and a front page.
+# Builds the whole site from a directory of package files: an apt, a dnf, a pacman and a
+# Flatpak repository, each signed, with the public key and a front page.
 # It runs inside the tools image; scripts/build-site.sh is how to run it.
 #
 #   make-repos.sh <packages-dir> <public-key.asc> <site-dir>    (the private key on stdin)
@@ -123,6 +123,47 @@ for pair in "${architectures[@]}"; do
     done
     find . -name '*.old' -delete
   )
+done
+
+# --- Flatpak: $site/flatpak/repo, with a .flatpakref per app that adds the repository and
+# installs the app in one step, and a .flatpakrepo that only adds the repository
+flatpak="$site/flatpak"
+mkdir -p "$flatpak"
+ostree init --mode=archive-z2 --repo="$flatpak/repo"
+# Flatpak clients follow the newest commit, so only each app's newest bundle goes in. The names
+# are <app>-<version>-<arch>.flatpak.
+newest_bundles="$(
+  for file in "$packages"/*.flatpak; do basename "$file"; done \
+    | sed -E 's/^(.+)-([^-]+)-([^-]+)\.flatpak$/\1 \3 \2 &/' | sort -k1,2 -k3,3Vr | awk '!seen[$1 $2]++ { print $4 }'
+)"
+for bundle in $newest_bundles; do
+  flatpak build-import-bundle --no-update-summary --gpg-sign="$fingerprint" "$flatpak/repo" "$packages/$bundle"
+done
+flatpak build-update-repo --title=Kombuchelada --default-branch=stable --generate-static-deltas \
+  --gpg-sign="$fingerprint" "$flatpak/repo"
+# ostree's own lock and its scratch space: no client asks for them.
+rm -rf "$flatpak/repo/.lock" "$flatpak/repo/tmp"
+key_in_base64="$(gpg --batch --export "$fingerprint" | base64 --wrap=0)"
+cat > "$flatpak/$name.flatpakrepo" <<EOF
+[Flatpak Repo]
+Title=Kombuchelada
+Url=$base_url/flatpak/repo/
+Homepage=$base_url/
+GPGKey=$key_in_base64
+EOF
+flatpak_apps="$(ostree refs --repo="$flatpak/repo" | sed -n 's|^app/\([^/]*\)/.*|\1|p' | sort -u)"
+for app in $flatpak_apps; do
+  cat > "$flatpak/${app##*.}.flatpakref" <<EOF
+[Flatpak Ref]
+Name=$app
+Branch=stable
+Title=${app##*.}
+IsRuntime=false
+Url=$base_url/flatpak/repo/
+SuggestRemoteName=$name
+GPGKey=$key_in_base64
+RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
+EOF
 done
 
 # Nothing the site serves may be a link.
