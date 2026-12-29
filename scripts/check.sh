@@ -69,21 +69,33 @@ EOF
   for packager in deb rpm archlinux; do
     in_tools nfpm package --config nfpm.yaml --packager "$packager" --target "packages-$version/" > /dev/null
   done
+  # An app that is nothing but the version. The runtime it names doesn't have to exist.
+  in_tools bash -c "
+    set -e
+    app=io.github.kombuchelada.repo-check
+    mkdir -p /tmp/app/files /tmp/app/export
+    cp version /tmp/app/files/
+    platform=org.example.Platform/$(uname -m)/1
+    printf '[Application]\nname=%s\nruntime=%s\nsdk=%s\ncommand=true\n' \$app \$platform \$platform > /tmp/app/metadata
+    flatpak build-export /tmp/repo /tmp/app stable
+    flatpak build-bundle /tmp/repo packages-$version/repo-check-$version.0.0-$(uname -m).flatpak \$app stable" > /dev/null
 done
 # Each stage publishes everything before it too, as a real repository keeps old versions.
 cp "$work"/packages-1/* "$work/packages-2/"
 cp "$work"/packages-2/* "$work/packages-3/"
 real_packages=""
+real_flatpaks=""
 if [[ -n "$extra" ]]; then
   for stage in 1 2 3; do
-    find "$extra" -maxdepth 1 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' \) \
+    find "$extra" -maxdepth 1 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.flatpak' \) \
       -exec cp {} "$work/packages-$stage/" \;
   done
   # Their names, from the .debs: a package is expected to come in all three formats.
   # shellcheck disable=SC2016 # $deb is for the shell in the container
   real_packages="$(in_tools bash -c 'for deb in packages-1/*.deb; do dpkg-deb -f "$deb" Package; done' \
     | grep -vx kombuchelada-repo-check | sort -u | paste -sd' ' || true)"
-  echo "   also publishing from $extra: ${real_packages:-no packages there}"
+  real_flatpaks="$(find "$extra" -maxdepth 1 -name '*.flatpak' -printf '%f\n' | sed -E 's/-[^-]+-[^-]+$//' | sort -u | paste -sd' ')"
+  echo "   also publishing from $extra: ${real_packages:-no packages there}${real_flatpaks:+, and as Flatpaks: $real_flatpaks}"
 fi
 
 # publish <stage> <key>: replaces what the server serves with a site built from that stage's
@@ -143,6 +155,18 @@ case "$family:$action" in
   pacman:upgrade)
     pacman -Sy --noconfirm "$package" >&2
     ;;
+  flatpak:setup)
+    # Without the runtimes, which come from Flathub and aren't what is checked here.
+    for app in repo-check "$@"; do
+      flatpak install -y --noninteractive --no-deps "$base_url/flatpak/$app.flatpakref" >&2
+    done
+    ;;
+  flatpak:upgrade)
+    flatpak update -y --noninteractive --no-deps io.github.kombuchelada.repo-check >&2
+    ;;
+  flatpak:version)
+    cat /var/lib/flatpak/app/io.github.kombuchelada.repo-check/current/active/files/version
+    ;;
   *:version)
     cat /usr/share/kombuchelada-repo-check/version
     ;;
@@ -159,9 +183,10 @@ needs_newer() {
 
 # <family> <image>
 check() {
-  local family="$1" image="$2" client version package wanted=""
+  local family="$1" image="$2" client version package wanted="" real="$real_packages"
   echo "== $family on $image"
-  for package in $real_packages; do
+  [[ "$family" != flatpak ]] || real="$real_flatpaks"
+  for package in $real; do
     if needs_newer "$package" "$image"; then
       echo "      leaving out $package, which needs a newer distribution (needs-newer.txt)"
     else
@@ -201,9 +226,12 @@ check() {
 }
 
 check apt debian:12
+check apt debian:13
 check apt ubuntu:24.04
+check apt ubuntu:26.04
 check dnf almalinux:8
 check dnf fedora:latest
+check flatpak "$tools"
 if [[ "$(uname -m)" == x86_64 ]]; then
   check pacman archlinux:latest
 else

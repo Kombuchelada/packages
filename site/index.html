@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kombuchelada packages for Linux</title>
-<meta name="description" content="apt, dnf and pacman repositories for Kombuchelada's Linux software, so it installs and updates with the rest of your system.">
+<meta name="description" content="apt, dnf, pacman and Flatpak repositories for Kombuchelada's Linux software, so it installs and updates with the rest of your system.">
 <style>
   :root { color-scheme: light dark; }
   body { font: 1rem/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
@@ -27,6 +27,7 @@
 <ul>
 <li><a href="https://kombuchelada.github.io/glowbar/">Glowbar</a> controls the light bar on AORUS FO-series monitors.</li>
 <li><a href="https://kombuchelada.github.io/retroglow/">Retroglow</a> sets the lighting and DPI of the Ducky Secret M Retro mouse. Its window needs Qt 6.2, which means Ubuntu 22.04, Debian 12, a current Fedora or Arch, or later; on RHEL 9, AlmaLinux 9 and Rocky Linux 9, turn on EPEL first.</li>
+<li><a href="https://kombuchelada.github.io/klatch/">Klatch</a> is iMessage on KDE Plasma, through your own BlueBubbles server. It needs Debian 13, Ubuntu 26.04, Linux Mint 27, a current Fedora or Arch, or later; anywhere else, take the Flatpak.</li>
 </ul>
 
 <h2>Debian, Ubuntu, Linux Mint (apt)</h2>
@@ -47,12 +48,16 @@ sudo pacman-key --lsign-key @FINGERPRINT@
 printf '\n[kombuchelada]\nServer = @BASE_URL@/arch/$arch\n' | sudo tee -a /etc/pacman.conf
 sudo pacman -Sy glowbar</code></pre>
 
+<h2>Flatpak</h2>
+<p>For Klatch, on any distribution with <a href="https://flatpak.org/setup/">Flatpak</a>. This adds the repository too, so the app updates with your others:</p>
+<pre><code>flatpak install @BASE_URL@/flatpak/klatch.flatpakref</code></pre>
+
 <h2>The signing key</h2>
 <p>Every package and every index here is signed with one key, <a href="@BASE_URL@/key.asc">key.asc</a>. Its fingerprint is:</p>
 <p class="fingerprint"><code>@SPACED_FINGERPRINT@</code></p>
 
 <h2>Removing a repository</h2>
-<p>Delete what you added: <code>/etc/apt/sources.list.d/kombuchelada.list</code> and <code>/etc/apt/keyrings/kombuchelada.asc</code> for apt, <code>/etc/yum.repos.d/kombuchelada.repo</code> for dnf, or the <code>[kombuchelada]</code> section of <code>/etc/pacman.conf</code> (and <code>sudo pacman-key --delete @FINGERPRINT@</code>) for pacman.</p>
+<p>Delete what you added: <code>/etc/apt/sources.list.d/kombuchelada.list</code> and <code>/etc/apt/keyrings/kombuchelada.asc</code> for apt, <code>/etc/yum.repos.d/kombuchelada.repo</code> for dnf, the <code>[kombuchelada]</code> section of <code>/etc/pacman.conf</code> (and <code>sudo pacman-key --delete @FINGERPRINT@</code>) for pacman, or <code>flatpak remote-delete kombuchelada</code> for Flatpak.</p>
 
 <p>How these repositories are built: <a href="https://github.com/Kombuchelada/packages">github.com/Kombuchelada/packages</a>.</p>
 </body>

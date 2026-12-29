@@ -1,5 +1,6 @@
 # The projects whose releases fill the repositories, one owner/repo per line.
-# scripts/fetch-packages.sh takes the .deb, .rpm and .pkg.tar.zst files from each one's
+# scripts/fetch-packages.sh takes the .deb, .rpm, .pkg.tar.zst and .flatpak files from each one's
 # newest releases.
 Kombuchelada/glowbar
 Kombuchelada/retroglow
+Kombuchelada/klatch

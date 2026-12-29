@@ -4,3 +4,8 @@
 
 # Retroglow's window needs Qt 6.2 and glibc 2.34. AlmaLinux 8 has neither.
 retroglow almalinux:8
+
+# Klatch needs KDE's libraries for Qt 6.8, which Debian 13, Ubuntu 26.04 and Fedora have.
+klatch almalinux:8
+klatch debian:12
+klatch ubuntu:24.04

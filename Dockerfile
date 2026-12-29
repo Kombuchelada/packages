@@ -1,10 +1,10 @@
 # The tools that build the three repositories, in one image: apt-ftparchive for apt,
-# createrepo_c and rpmsign for dnf, repo-add for pacman, and gpg to sign all of them.
+# createrepo_c and rpmsign for dnf, repo-add for pacman, flatpak, and gpg to sign all of them.
 # scripts/build-site.sh builds it and runs scripts/make-repos.sh inside.
 FROM debian:trixie-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-       apt-utils ca-certificates createrepo-c curl gnupg libarchive-tools makepkg pacman-package-manager python3 rpm zstd \
+       apt-utils ca-certificates createrepo-c curl flatpak gnupg libarchive-tools makepkg ostree pacman-package-manager python3 rpm zstd \
     && rm -rf /var/lib/apt/lists/*
 
 # nfpm makes the little packages scripts/check.sh installs. A pinned release, checked
