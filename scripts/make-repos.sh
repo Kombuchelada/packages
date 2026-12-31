@@ -132,12 +132,21 @@ mkdir -p "$flatpak"
 ostree init --mode=archive-z2 --repo="$flatpak/repo"
 # Flatpak clients follow the newest commit, so only each app's newest bundle goes in. The names
 # are <app>-<version>-<arch>.flatpak.
+flatpak_files=""
 newest_bundles="$(
   for file in "$packages"/*.flatpak; do basename "$file"; done \
     | sed -E 's/^(.+)-([^-]+)-([^-]+)\.flatpak$/\1 \3 \2 &/' | sort -k1,2 -k3,3Vr | awk '!seen[$1 $2]++ { print $4 }'
 )"
 for bundle in $newest_bundles; do
   flatpak build-import-bundle --no-update-summary --gpg-sign="$fingerprint" "$flatpak/repo" "$packages/$bundle"
+  # <app>-<version>-<arch>.flatpak, for counted.json below.
+  arch="${bundle%.flatpak}" arch="${arch##*-}"
+  version="${bundle%"-$arch.flatpak"}" version="${version##*-}"
+  app="${bundle%"-$version-$arch.flatpak"}"
+  ref="$(ostree refs --repo="$flatpak/repo" | grep -E "^app/([^/]*\.)?$app/$arch/stable\$")"
+  commit="$(ostree rev-parse --repo="$flatpak/repo" "$ref")"
+  # Every install and upgrade to a commit fetches this file of it once, however it gets the rest.
+  flatpak_files+="flatpak/repo/objects/${commit:0:2}/${commit:2}.commitmeta flatpak $app $version $arch"$'\n'
 done
 flatpak build-update-repo --title=Kombuchelada --default-branch=stable --generate-static-deltas \
   --gpg-sign="$fingerprint" "$flatpak/repo"
@@ -165,6 +174,35 @@ GPGKey=$key_in_base64
 RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
 EOF
 done
+
+# --- counted.json: the file that each install or upgrade of a package fetches once, and what
+# it is. counter/ counts these and nothing else.
+{
+  cd "$site"
+  for file in apt/pool/main/*/*/*.deb; do
+    # shellcheck disable=SC2016 # dpkg-deb's own variables
+    echo "$file apt $(dpkg-deb --show --showformat='${Package} ${Version} ${Architecture}' "$file")"
+  done
+  for file in rpm/*/*.rpm; do
+    echo "$file dnf $(rpm -qp --queryformat '%{NAME} %{VERSION} %{ARCH}' "$file" 2> /dev/null)"
+  done
+  for file in arch/*/*.pkg.tar.zst; do
+    echo "$file pacman $(bsdtar -xOf "$file" .PKGINFO \
+      | awk -F' = ' '{ value[$1] = $2 } END { print value["pkgname"], value["pkgver"], value["arch"] }')"
+  done
+  printf '%s' "$flatpak_files"
+} | python3 -c '
+import json, sys
+# One name per architecture and per version, whatever each format calls it.
+arches = {"amd64": "x86_64", "arm64": "aarch64", "all": "any", "noarch": "any"}
+files = {}
+for line in sys.stdin:
+    path, format, package, version, arch = line.split()
+    if format in ("apt", "pacman"):
+        version = version.rpartition("-")[0] or version
+    files["/" + path] = {"format": format, "package": package, "version": version, "arch": arches.get(arch, arch)}
+json.dump(files, sys.stdout, indent=1, sort_keys=True)
+' > "$site/counted.json"
 
 # Nothing the site serves may be a link.
 if [[ -n "$(find "$site" -type l)" ]]; then

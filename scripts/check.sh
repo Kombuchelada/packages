@@ -6,6 +6,10 @@
 # distribution's own upgrade brings it in, and publishes one signed by a different key and
 # checks that nobody installs it until it's signed by the right one.
 #
+# All of it goes through the counter (counter/), as it does for users: that each package
+# manager follows it to the file, and that every install and upgrade is counted once, is
+# checked along the way.
+#
 #   ./scripts/check.sh [packages-dir]
 #
 # With a directory of real packages (say, Glowbar's build/linux-packages), those are
@@ -18,6 +22,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 extra="${1:+$(realpath "$1")}"
 tools=kombuchelada-packages-tools
 run="repo-check-$$"
+counter=kombuchelada-packages-counter
 base_url=http://repo.test
 
 case "$(uname -m)" in
@@ -36,6 +41,7 @@ trap cleanup EXIT
 mkdir -p "$work"/{site,packages-1,packages-2,packages-3,keys}
 
 docker build --quiet --tag "$tools" "$root" > /dev/null
+docker build --quiet --tag "$counter" "$root/counter" > /dev/null
 in_tools() { # runs a command in the tools image as this user, with $work at /work
   docker run --rm --interactive --user "$(id -u):$(id -g)" --env HOME=/tmp \
     --volume "$work:/work" --workdir /work "$tools" "$@"
@@ -112,8 +118,24 @@ publish() {
 }
 
 docker network create "$run" > /dev/null
-docker run --detach --label "$run" --network "$run" --network-alias repo.test \
-  --volume "$work/site:/site:ro" "$tools" python3 -m http.server 80 --directory /site > /dev/null
+server="$(docker run --detach --label "$run" --network "$run" --network-alias pages.test \
+  --volume "$work/site:/site:ro" "$tools" python3 -m http.server 80 --directory /site)"
+counting="$(docker run --detach --label "$run" --network "$run" --network-alias repo.test \
+  --env ORIGIN=http://pages.test --env COUNTS_TOKEN=test "$counter")"
+for _ in {1..60}; do
+  docker exec "$server" curl -sS -o /dev/null http://repo.test/ 2> /dev/null && break
+  sleep 0.5
+done
+docker exec "$server" curl -sS -o /dev/null http://repo.test/ || { docker logs "$counting" >&2; exit 1; }
+
+# counted <kind> <format> [package] [version]: the counter's total for it, on any architecture.
+counted() {
+  docker exec "$server" curl -fsS -H 'Authorization: Bearer test' http://repo.test/counts | python3 -c '
+import json, sys
+kind, format, package, version = (sys.argv[1:] + ["", ""])[:4]
+print(sum(row["count"] for row in json.load(sys.stdin)["rows"]
+          if (row["kind"], row["format"], row["package"], row["version"]) == (kind, format, package, version)))' "$@"
+}
 
 # What runs in each distribution's container: `setup` is the front page's steps, without
 # sudo as the container's user is root; `upgrade` is the distribution's own way to update.
@@ -184,8 +206,9 @@ needs_newer() {
 # <family> <image>
 check() {
   local family="$1" image="$2" client version package wanted="" real="$real_packages"
+  local name=kombuchelada-repo-check checks before=() after=()
   echo "== $family on $image"
-  [[ "$family" != flatpak ]] || real="$real_flatpaks"
+  [[ "$family" != flatpak ]] || real="$real_flatpaks" name=repo-check
   for package in $real; do
     if needs_newer "$package" "$image"; then
       echo "      leaving out $package, which needs a newer distribution (needs-newer.txt)"
@@ -198,6 +221,8 @@ check() {
   inside() { docker exec "$client" bash /client.sh "$family" "$1" "$base_url" "$fingerprint" "${@:2}" 2> "$work/client.log"; }
   fail() { cat "$work/client.log" >&2; echo "FAIL: $1" >&2; exit 1; }
 
+  checks="$(counted check "$family")"
+  for version in 1 2 3; do before+=("$(counted download "$family" "$name" "$version.0.0")"); done
   publish 1 ours
   # shellcheck disable=SC2086 # the real packages' names, one word each
   inside setup $wanted || fail "couldn't install from the repository"
@@ -222,8 +247,34 @@ check() {
   [[ "$version" == 3 ]] || fail "after the upgrade the version is $version, not 3"
   echo "ok    a version signed with another key isn't installed, and is once it's signed with ours"
 
+  for version in 1 2 3; do after+=("$(counted download "$family" "$name" "$version.0.0")"); done
+  for version in 0 1 2; do
+    (( after[version] == before[version] + 1 )) \
+      || fail "version $(( version + 1 )) was counted $(( after[version] - before[version] )) times, not once"
+  done
+  (( $(counted check "$family") > checks )) || fail "looking for updates wasn't counted"
+  echo "ok    the install and both upgrades were counted once each"
+
   docker rm --force "$client" > /dev/null
 }
+
+echo "== the counter"
+publish 1 ours
+deb="$(cd "$work/site" && echo apt/pool/main/k/kombuchelada-repo-check/*.deb)"
+ask() { docker exec "$server" curl -sS -o /dev/null -w '%{http_code}' "$@"; }
+[[ "$(ask http://repo.test/counts)" == 401 && "$(ask -H 'Authorization: Bearer wrong' http://repo.test/counts)" == 401 ]] \
+  || { echo "FAIL: the counts are open to anyone" >&2; exit 1; }
+# None of these is a download: a look at it, the rest of one that broke off, a file that isn't there.
+ask --head "http://repo.test/$deb" > /dev/null
+ask --header 'Range: bytes=100-' "http://repo.test/$deb" > /dev/null
+ask "http://repo.test/apt/pool/main/m/made-up/made-up_1.0.0-1_amd64.deb" > /dev/null
+sleep 1
+[[ "$(docker exec "$server" curl -fsS -H 'Authorization: Bearer test' http://repo.test/counts)" == '{"rows":[]}' ]] \
+  || { echo "FAIL: something that isn't a download was counted" >&2; exit 1; }
+ask "http://repo.test/$deb" > /dev/null
+sleep 1
+[[ "$(counted download apt kombuchelada-repo-check 1.0.0)" == 1 ]] || { echo "FAIL: a download wasn't counted" >&2; exit 1; }
+echo "ok    it counts downloads only, and shows the counts only with the token"
 
 check apt debian:12
 check apt debian:13

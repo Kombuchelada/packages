@@ -1,0 +1,19 @@
+name = "packages-counter"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "packages.avendesora.io", custom_domain = true }]
+
+[vars]
+ORIGIN = "https://kombuchelada.github.io/packages"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "packages-counter"
+# `wrangler d1 create packages-counter` gives the real one.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Cloudflare's own request logs would hold addresses.
+[observability]
+enabled = false
