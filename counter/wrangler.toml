@@ -11,8 +11,7 @@ ORIGIN = "https://kombuchelada.github.io/packages"
 [[d1_databases]]
 binding = "DB"
 database_name = "packages-counter"
-# `wrangler d1 create packages-counter` gives the real one.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "a152e3bf-9e0e-4ea7-b382-e034241895c1"
 
 # Cloudflare's own request logs would hold addresses.
 [observability]
