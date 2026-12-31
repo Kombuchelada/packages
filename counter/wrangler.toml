@@ -1,0 +1,18 @@
+name = "packages-counter"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "packages.avendesora.io", custom_domain = true }]
+
+[vars]
+ORIGIN = "https://kombuchelada.github.io/packages"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "packages-counter"
+database_id = "a152e3bf-9e0e-4ea7-b382-e034241895c1"
+
+# Cloudflare's own request logs would hold addresses.
+[observability]
+enabled = false

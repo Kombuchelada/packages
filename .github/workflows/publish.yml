@@ -31,8 +31,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # Kept from the run before, so that a file is downloaded from its release once and not
+      # twice in every run: each download counts in the release's statistics.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/cache
+          key: packages-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: packages-
       - name: Fetch the packages
         env:
+          CACHE: ${{ runner.temp }}/cache
           GH_TOKEN: ${{ github.token }}
         run: scripts/fetch-packages.sh "$RUNNER_TEMP/packages"
       # With a throwaway key: the real one isn't in this job.
@@ -58,8 +66,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # The ones the check just used.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/cache
+          key: packages-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: packages-
       - name: Fetch the packages
         env:
+          CACHE: ${{ runner.temp }}/cache
           GH_TOKEN: ${{ github.token }}
         run: scripts/fetch-packages.sh "$RUNNER_TEMP/packages"
       - name: Build and sign the site
