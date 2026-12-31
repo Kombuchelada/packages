@@ -52,6 +52,10 @@ sudo pacman -Sy glowbar</code></pre>
 <p>For Klatch, on any distribution with <a href="https://flatpak.org/setup/">Flatpak</a>. This adds the repository too, so the app updates with your others:</p>
 <pre><code>flatpak install @BASE_URL@/flatpak/klatch.flatpakref</code></pre>
 
+<h2>What is counted</h2>
+<p>A download through <code>packages.avendesora.io</code> adds one to a daily total for the package, its version, the format and the processor type. So does a look for updates, for the format. Nothing about you is kept: no address, no identifier. That address runs on Cloudflare, and the files come from GitHub Pages.</p>
+<p>If you added the repository at its earlier address, <code>kombuchelada.github.io/packages</code>, it keeps working and has the same packages. Nothing is counted there.</p>
+
 <h2>The signing key</h2>
 <p>Every package and every index here is signed with one key, <a href="@BASE_URL@/key.asc">key.asc</a>. Its fingerprint is:</p>
 <p class="fingerprint"><code>@SPACED_FINGERPRINT@</code></p>

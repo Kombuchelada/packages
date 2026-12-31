@@ -9,7 +9,7 @@
 # scripts/make-repos.sh in a container that has the repository tools; the private key is
 # piped into it and never written to disk.
 #
-# BASE_URL is where the site will be served (default: https://kombuchelada.github.io/packages).
+# BASE_URL is where the site will be served (default: https://packages.avendesora.io).
 # Needs docker.
 set -euo pipefail
 
@@ -19,7 +19,7 @@ packages="$(realpath "${1:?$usage}")"
 public_key="$(realpath "${2:?$usage}")"
 mkdir -p "${3:?$usage}"
 site="$(realpath "$3")"
-base_url="${BASE_URL:-https://kombuchelada.github.io/packages}"
+base_url="${BASE_URL:-https://packages.avendesora.io}"
 
 docker build --quiet --tag kombuchelada-packages-tools "$root" > /dev/null
 # As the person running this, so the site's files are theirs.

@@ -24,8 +24,8 @@ The steps below install `glowbar`. Any other package installs the same way by it
 
 ```sh
 sudo install -d -m 0755 /etc/apt/keyrings
-sudo curl -fsSL -o /etc/apt/keyrings/kombuchelada.asc https://kombuchelada.github.io/packages/key.asc
-echo "deb [signed-by=/etc/apt/keyrings/kombuchelada.asc] https://kombuchelada.github.io/packages/apt stable main" | sudo tee /etc/apt/sources.list.d/kombuchelada.list
+sudo curl -fsSL -o /etc/apt/keyrings/kombuchelada.asc https://packages.avendesora.io/key.asc
+echo "deb [signed-by=/etc/apt/keyrings/kombuchelada.asc] https://packages.avendesora.io/apt stable main" | sudo tee /etc/apt/sources.list.d/kombuchelada.list
 sudo apt update
 sudo apt install glowbar
 ```
@@ -33,7 +33,7 @@ sudo apt install glowbar
 ### Fedora, RHEL, AlmaLinux, Rocky Linux (dnf)
 
 ```sh
-sudo curl -fsSL -o /etc/yum.repos.d/kombuchelada.repo https://kombuchelada.github.io/packages/rpm/kombuchelada.repo
+sudo curl -fsSL -o /etc/yum.repos.d/kombuchelada.repo https://packages.avendesora.io/rpm/kombuchelada.repo
 sudo dnf install glowbar
 ```
 
@@ -43,9 +43,9 @@ fingerprint below.
 ### Arch Linux (pacman)
 
 ```sh
-curl -fsSL https://kombuchelada.github.io/packages/key.asc | sudo pacman-key --add -
+curl -fsSL https://packages.avendesora.io/key.asc | sudo pacman-key --add -
 sudo pacman-key --lsign-key A268521A4870053F4D8B494E7D226F0F9384A49D
-printf '\n[kombuchelada]\nServer = https://kombuchelada.github.io/packages/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+printf '\n[kombuchelada]\nServer = https://packages.avendesora.io/arch/$arch\n' | sudo tee -a /etc/pacman.conf
 sudo pacman -Sy glowbar
 ```
 
@@ -55,8 +55,15 @@ For Klatch, on any distribution with [Flatpak](https://flatpak.org/setup/). This
 repository too, so the app updates with your others:
 
 ```sh
-flatpak install https://kombuchelada.github.io/packages/flatpak/klatch.flatpakref
+flatpak install https://packages.avendesora.io/flatpak/klatch.flatpakref
 ```
+
+### What is counted
+
+A download through `packages.avendesora.io` adds one to a daily total, and nothing about you
+is kept: [Counting downloads](#counting-downloads) has the details. If you added the
+repository at its earlier address, `kombuchelada.github.io/packages`, it keeps working and
+has the same packages.
 
 ### The signing key
 
